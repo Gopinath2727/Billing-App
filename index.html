@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- PWA Meta Tags -->
+    <meta name="description" content="Fast and beautiful billing application for managing invoices and payments">
+    <meta name="theme-color" content="#667eea">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Billing App">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="./manifest.json">
+
+    <!-- App Icons -->
+    <link rel="icon" type="image/svg+xml" href="./icon-192.svg">
+    <link rel="apple-touch-icon" href="./icon-192.svg">
+
+    <title>Billing App - Professional Invoicing</title>
+
+    <!-- PDF Generation Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- Email Service Library -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <!-- Fonts loaded async for faster initial load -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"
+        media="print" onload="this.media='all'">
+    <style>
+        /* Reset & Base */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .container {
+            max-width: 100%;
+            background: #fff;
+            padding: 20px;
+            margin: 0 auto 20px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h2 {
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 0 0 20px 0;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .status-bar {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-bar.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-bar.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Tables */
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 15px 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 500px;
+        }
+
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 12px 10px;
+            font-weight: 600;
+            text-align: left;
+            white-space: nowrap;
+            font-size: 13px;
+        }
+
+        th:first-child {
+            border-radius: 8px 0 0 0;
+        }
+
+        th:last-child {
+            border-radius: 0 8px 0 0;
+        }
+
+        td {
+            border-bottom: 1px solid #eee;
+            padding: 12px 10px;
+            text-align: left;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        tr:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* Forms */
+        input,
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            background: #fff;
+            font-size: 16px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #667eea;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        input[readonly] {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+
+        label {
+            font-weight: 600;
+            color: #555;
+            margin: 10px 0 5px 0;
+            display: block;
+            font-size: 13px;
+        }
+
+        /* Buttons */
+        button {
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 4px 2px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            font-family: inherit;
+            min-height: 44px;
+            /* Better touch target */
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        button.secondary {
+            background: #6c757d;
+            box-shadow: 0 4px 12px rgba(108, 117, 125, 0.3);
+        }
+
+        button.secondary:hover {
+            box-shadow: 0 6px 16px rgba(108, 117, 125, 0.4);
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 4px 12px rgba(245, 87, 108, 0.3);
+        }
+
+        button.danger:hover {
+            box-shadow: 0 6px 16px rgba(245, 87, 108, 0.4);
+        }
+
+        button.full-width {
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 90%;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            animation: slideIn 0.3s;
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover,
+        .close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        /* Utils */
+        .hidden {
+            display: none !important;
+        }
+
+        .summary {
+            text-align: right;
+            margin-top: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .summary p {
+            margin: 8px 0;
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+
+        .summary .grand-total {
+            font-size: 1.3rem;
+            color: #667eea;
+            font-weight: 700;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .info-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-card p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+
+        .info-card b {
+            color: #667eea;
+        }
+
+        /* Mobile Optimizations */
+        @media (max-width: 600px) {
+            body {
+                padding: 5px;
+            }
+
+            .container {
+                padding: 15px;
+                border-radius: 12px;
+            }
+
+            h2 {
+                font-size: 1.5rem;
+            }
+
+            th,
+            td {
+                padding: 10px 8px;
+                font-size: 12px;
+            }
+
+            button {
+                padding: 10px 16px;
+                font-size: 13px;
+            }
+
+            .summary p {
+                font-size: 1rem;
+            }
+        }
+
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border: 1px solid #eee;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Status Bar -->
+    <div id="statusBar" class="status-bar error">
+        <span id="statusText">⚠️ Using Local Storage (Configure Supabase for cloud sync)</span>
+    </div>
+
+    <!-- Auto-Download Status -->
+    <div
+        style="background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 12px; padding: 12px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.2);">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 20px;">📅</span>
+                <div>
+                    <div style="font-weight: 600; color: white; font-size: 14px;">Auto PDF Download & Email</div>
+                    <div id="autoDownloadStatus" style="font-size: 12px; color: rgba(255,255,255,0.8);">Every Sunday at
+                        9:00 AM</div>
+                </div>
+            </div>
+            <button onclick="downloadPDF()"
+                style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;">
+                📥 Download Now
+            </button>
+        </div>
+
+        <!-- Email Configuration -->
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <span style="font-size: 16px;">📧</span>
+            <input type="email" id="autoEmailInput" placeholder="Enter email for auto-send (optional)"
+                style="flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: white; font-size: 13px;"
+                onchange="saveEmailConfig()">
+            <button onclick="sharePDF()"
+                style="background: rgba(76, 175, 80, 0.3); border: 1px solid rgba(76, 175, 80, 0.5); color: white; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;">
+                📤 Share / Email
+            </button>
+        </div>
+        <div id="emailStatus"
+            style="font-size: 11px; color: rgba(255,255,255,0.7); margin-top: 6px; margin-left: 26px;"></div>
+    </div>
+
+
+    <!-- ================= TRASH MODAL ================= -->
+    <div id="trashModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close" onclick="closeTrashModal()">&times;</span>
+            <h2 style="font-size: 1.4rem;">♻️ Restore Deleted Data</h2>
+            <p style="color: #666; margin-bottom: 20px; font-size: 13px; text-align: center;">
+                Select an item to restore it back to your dashboard.
+            </p>
+            <div id="modalTrashList" style="max-height: 400px; overflow-y: auto; padding: 5px;">
+                <!-- Items will be loaded here -->
+            </div>
+            <div style="margin-top: 20px; text-align: right;">
+                <button onclick="closeTrashModal()" class="secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= COMPANY PAGE ================= -->
+    <div class="container" id="companyPage">
+        <h2>💼 Billing Dashboard</h2>
+
+        <div class="flex-row">
+            <input id="newCompany" placeholder="Enter Company Name" style="flex:2">
+            <button onclick="addCompany()" style="flex:1">➕ Add</button>
+        </div>
+
+        <hr style="border: 0; border-top: 2px solid #eee; margin: 20px 0;">
+
+        <div class="flex-row">
+            <select id="companySelect" style="flex:2">
+                <option value="">Select Company</option>
+            </select>
+            <button onclick="goToBilling()" style="flex:1">📝 New Bill</button>
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Company</th>
+                        <th>Total (₹)</th>
+                        <th>Received (₹)</th>
+                        <th>Balance (₹)</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="companyTable">
+                    <tr>
+                        <td colspan="5" class="loading">
+                            <div class="spinner"></div>
+                            <p>Loading companies...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+
+        <div id="companyList" class="grid" style="margin-top: 20px;">
+            <!-- Companies will be loaded here -->
+        </div>
+
+        <div class="summary">
+            <p>Grand Total: <span class="grand-total">₹ <span id="grandTotal">0.00</span></span></p>
+            <p>Total Received: <span style="color: #28a745; font-weight: 600;">₹ <span
+                        id="grandReceived">0.00</span></span></p>
+            <p>Total Balance: <span style="color: #dc3545; font-weight: 600;">₹ <span
+                        id="grandBalance">0.00</span></span></p>
+        </div>
+
+        <button onclick="downloadPDF()" class="full-width">📄 Download PDF Report</button>
+
+        <!-- Restore Deleted Data Button -->
+        <div style="text-align: center; margin-top: 20px;">
+            <button onclick="showTrashModal()" class="secondary"
+                style="background: #f8f9fa; border: 1px solid #ddd; color: #555; padding: 10px 20px;">
+                ♻️ Restore Deleted Data
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= BILLING PAGE ================= -->
+    <div class="container hidden" id="billingPage">
+        <h2 id="companyTitle"></h2>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Bill No</th>
+                        <th>Vehicle</th>
+                        <th>Liters</th>
+                        <th>Rate (₹)</th>
+                        <th>Amount (₹)</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="billBody"></tbody>
+            </table>
+        </div>
+
+        <button onclick="addRow()" class="full-width">➕ Add Row</button>
+
+        <div class="summary">
+            <p>Total Amount: <span style="color: #667eea; font-weight: 700; font-size: 1.2rem;">₹ <span
+                        id="total">0.00</span></span></p>
+            <div class="flex-row" style="justify-content: flex-end; margin: 10px 0;">
+                <label style="margin: 0;">Received: ₹</label>
+                <input type="number" id="received" oninput="calcBalance()" placeholder="0.00"
+                    style="width: 120px; margin: 0;">
+            </div>
+            <p>Balance Due: <span style="color: #dc3545; font-weight: 700;">₹ <span id="balance">0.00</span></span></p>
+
+            <hr style="border: 0; border-top: 1px solid #ddd; margin: 15px 0;">
+
+            <div class="flex-row">
+                <button onclick="backToCompany()" class="secondary" style="flex:1">← Back</button>
+                <button onclick="saveBill()" style="flex:1">💾 Save Bill</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= EDIT/PAYMENT PAGE ================= -->
+    <div class="container hidden" id="editPage">
+        <h2 id="editTitle">💰 Record Payment</h2>
+
+        <label>Select Bill to Pay</label>
+        <select id="billSelect" onchange="loadBillDetails()">
+            <option value="">-- Select Bill --</option>
+        </select>
+
+        <label>Payment Date</label>
+        <input type="date" id="editDateInput">
+
+        <div class="info-card">
+            <p>Vehicle: <b id="editVehicle">-</b></p>
+            <p>Bill No: <b id="editBillNo">-</b></p>
+            <p>Original Amount: <b>₹ <span id="editTotal">0.00</span></b></p>
+            <p>Already Paid: <b style="color: #28a745;">₹ <span id="editReceived">0.00</span></b></p>
+            <p>Current Due: <b style="color: #dc3545;">₹ <span id="editCurrentBalance">0.00</span></b></p>
+        </div>
+
+        <label>Payment Amount (₹)</label>
+        <input type="number" id="editNewReceived" oninput="updateEditBalance()" placeholder="Enter amount to pay">
+
+        <p style="text-align: right; font-size: 1.2rem; margin: 15px 0;">
+            New Balance: <span style="color: #dc3545; font-weight: 700;">₹ <span id="editBalance">0.00</span></span>
+        </p>
+
+        <div class="flex-row" style="margin-top: 20px;">
+            <button onclick="cancelEdit()" class="secondary" style="flex:1">✕ Cancel</button>
+            <button onclick="saveEdit()" style="flex:1">✓ Save Payment</button>
+        </div>
+    </div>
+
+    <script>
+        // ==================== HYBRID MODE - SQLITE BACKEND ====================
+        // Connected to Python Flask Server (server.py)
+
+        // Initialize
+        // Initialize
+        function initializeDatabase() {
+            updateStatus('connected', '✓ Connected to SQLite Database');
+            console.log('✓ Connected to SQLite backend');
+        }
+
+        // Global Router
+        const router = {
+            async navigate(path) {
+                console.log('Navigating to:', path);
+                // Hide all pages
+                const pages = ['companyPage', 'billingPage', 'editPage'];
+                pages.forEach(p => {
+                    const el = document.getElementById(p);
+                    if (el) el.style.display = 'none';
+                });
+
+                if (path === '/') {
+                    document.getElementById('companyPage').style.display = 'block';
+                    document.getElementById('companyPage').classList.remove('hidden');
+                    await loadCompanies();
+                }
+            }
+        };
+
+        async function forceUpdateApp() {
+            if (confirm("This will clear the app cache and refresh. Proceed?")) {
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    for (let reg of regs) {
+                        await reg.unregister();
+                    }
+                }
+                const cacheNames = await caches.keys();
+                for (let name of cacheNames) {
+                    await caches.delete(name);
+                }
+                window.location.reload(true);
+            }
+        }
+
+        function updateStatus(type, message) {
+            const statusBar = document.getElementById('statusBar');
+            const statusText = document.getElementById('statusText');
+            statusBar.className = 'status-bar ' + type;
+            statusText.textContent = message;
+        }
+
+        // ==================== DATABASE API ====================
+        // Unified API - Calls Python Backend
+        const api = {
+            // Get all companies with calculated totals
+            async getCompanies() {
+                const response = await fetch('/api/companies');
+                if (!response.ok) throw new Error('Failed to fetch companies');
+                return await response.json();
+            },
+
+            // Add new company
+            async addCompany(name) {
+                const response = await fetch('/api/companies', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                if (!response.ok) throw new Error('Failed to add company');
+                return await response.json();
+            },
+
+            // Delete company
+            async deleteCompany(id) {
+                const response = await fetch(`/api/companies/${id}`, { method: 'DELETE' });
+                if (!response.ok) throw new Error('Failed to delete company');
+                return await response.json();
+            },
+
+            // Get bills for a company
+            async getCompanyBills(companyId) {
+                const response = await fetch(`/api/bills?company_id=${companyId}`);
+                if (!response.ok) throw new Error('Failed to fetch bills');
+                return await response.json();
+            },
+
+            // Add bills
+            async addBills(companyId, bills) {
+                const response = await fetch('/api/bills', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ company_id: companyId, bills })
+                });
+                if (!response.ok) throw new Error('Failed to add bills');
+                return await response.json();
+            },
+
+            // Update bill payment
+            async updateBillPayment(billId, receivedAmount, balance) {
+                const response = await fetch(`/api/bills/${billId}/payment`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ received_amount: receivedAmount, balance })
+                });
+                if (!response.ok) throw new Error('Failed to update payment');
+                return await response.json();
+            },
+
+            // Delete bill
+            async deleteBill(id) {
+                const response = await fetch(`/api/bills/${id}`, { method: 'DELETE' });
+                if (!response.ok) throw new Error('Failed to delete bill');
+                return await response.json();
+            },
+
+            // Get all items in trash
+            async getTrash() {
+                const response = await fetch('/api/trash');
+                if (!response.ok) throw new Error('Failed to fetch trash');
+                return await response.json();
+            },
+
+            // Restore deleted item
+            async restoreItem(trashId) {
+                const response = await fetch(`/api/trash/restore/${trashId}`, { method: 'POST' });
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to restore item');
+                }
+                return await response.json();
+            },
+
+            // Clean old deleted items
+            async cleanTrash() {
+                const response = await fetch('/api/trash', { method: 'DELETE' });
+                if (!response.ok) throw new Error('Failed to clear trash');
+                return await response.json();
+            }
+        };
+
+        // ==================== APP STATE ====================
+        let currentCompanyId = null;
+        let currentCompanyName = '';
+        let currentCompanyBills = [];
+        let editBillId = null;
+
+        // ==================== COMPANY MANAGEMENT ====================
+        async function loadCompanies() {
+            try {
+                const companies = await api.getCompanies();
+                const companyTable = document.getElementById('companyTable');
+                const companySelect = document.getElementById('companySelect');
+
+                companyTable.innerHTML = "";
+                companySelect.innerHTML = '<option value="">Select Company</option>';
+
+                if (companies.length === 0) {
+                    companyTable.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:#999;">No companies yet. Add one above!</td></tr>';
+                }
+
+                let grandTotal = 0, grandReceived = 0, grandBalance = 0;
+
+                companies.forEach(c => {
+                    grandTotal += c.total;
+                    grandReceived += c.received;
+                    grandBalance += c.balance;
+
+                    companyTable.innerHTML += `
+                    <tr>
+                        <td><b>${escapeHtml(c.name)}</b></td>
+                        <td>₹ ${c.total.toFixed(2)}</td>
+                        <td>₹ ${c.received.toFixed(2)}</td>
+                        <td><b style="color: ${c.balance > 0 ? '#dc3545' : '#28a745'}">₹ ${c.balance.toFixed(2)}</b></td>
+                        <td>
+                            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                                <button class="secondary" onclick="viewCompany(${c.id}, '${escapeHtml(c.name)}')" style="padding:8px 12px; font-size:12px;">📋 View</button>
+                                <button onclick="openEditCompany(${c.id}, '${escapeHtml(c.name)}')" ${c.balance <= 0 ? 'disabled' : ''} style="padding:8px 12px; font-size:12px;">💰 Pay</button>
+                                <button class="danger" onclick="deleteCompany(${c.id}, '${escapeHtml(c.name)}')" style="padding:8px 12px; font-size:12px;">🗑️</button>
+                            </div>
+                        </td>
+                    </tr>`;
+
+                    companySelect.innerHTML += `<option value="${c.id}">${escapeHtml(c.name)}</option>`;
+                });
+
+                document.getElementById('grandTotal').innerText = grandTotal.toFixed(2);
+                document.getElementById('grandReceived').innerText = grandReceived.toFixed(2);
+                document.getElementById('grandBalance').innerText = grandBalance.toFixed(2);
+            } catch (error) {
+                console.error('Detailed error loading companies:', error);
+                const errorDetail = error.message + (error.stack ? "\n\nStack: " + error.stack : "");
+                alert(`Error loading companies!\n\nMessage: ${error.message}\n\nIf this persists after refresh, click the "Update App" button below or press Ctrl+F5.`);
+
+                // Show a force update button in the table area
+                document.getElementById('companyTable').innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align:center; padding:30px;">
+                            <p style="color:#dc3545; font-weight:600;">Failed to load data.</p>
+                            <button onclick="forceUpdateApp()" style="background:#667eea; color:white; padding:10px 20px; border-radius:8px; border:none; cursor:pointer;">
+                                🔄 Force Update App (Clear Cache)
+                            </button>
+                            <p style="font-size:11px; color:#999; margin-top:10px;">Error: ${error.message}</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        async function addCompany() {
+            const input = document.getElementById('newCompany');
+            const name = input.value.trim();
+
+            if (!name) {
+                alert("⚠️ Please enter a company name");
+                return;
+            }
+
+            try {
+                await api.addCompany(name);
+                input.value = "";
+                await loadCompanies();
+            } catch (error) {
+                alert('Error adding company: ' + error.message);
+            }
+        }
+
+        async function deleteCompany(id, name) {
+            if (!confirm(`Delete "${name}" and all its bills?\n\nThis action cannot be undone.`)) {
+                return;
+            }
+
+            try {
+                await api.deleteCompany(id);
+                await loadCompanies();
+            } catch (error) {
+                alert('Error deleting company: ' + error.message);
+            }
+        }
+
+        // ==================== BILLING ====================
+        function goToBilling() {
+            const select = document.getElementById('companySelect');
+            if (!select.value) {
+                alert("⚠️ Please select a company first");
+                return;
+            }
+            const name = select.options[select.selectedIndex].text;
+            viewCompany(parseInt(select.value), name);
+        }
+
+        function viewCompany(id, name) {
+            currentCompanyId = id;
+            currentCompanyName = name;
+            document.getElementById('companyTitle').innerText = `📝 New Bill - ${name}`;
+            document.getElementById('companyPage').style.display = 'none';
+            document.getElementById('billingPage').style.display = 'block';
+            document.getElementById('billingPage').classList.remove("hidden");
+
+            // Reset billing form
+            document.getElementById('billBody').innerHTML = "";
+            addRow();
+            document.getElementById('total').innerText = '0.00';
+            document.getElementById('received').value = "";
+            document.getElementById('balance').innerText = '0.00';
+        }
+
+        function addRow() {
+            const tbody = document.getElementById('billBody');
+            const row = tbody.insertRow();
+            const today = new Date().toISOString().slice(0, 10);
+
+            row.innerHTML = `
+                <td><input type="date" value="${today}" style="width:130px; margin:0;"></td>
+                <td><input placeholder="Bill #" style="min-width:80px; margin:0;"></td>
+                <td><input placeholder="Vehicle No" style="min-width:100px; margin:0;"></td>
+                <td><input type="number" step="0.01" placeholder="0.00" oninput="calcAmount(this)" style="min-width:70px; margin:0;"></td>
+                <td><input type="number" step="0.01" placeholder="0.00" oninput="calcAmount(this)" style="min-width:70px; margin:0;"></td>
+                <td><input readonly style="background:#f5f5f5; min-width:90px; margin:0; font-weight:600;"></td>
+                <td><button class="danger" onclick="deleteRow(this)" style="padding:8px 12px;">✕</button></td>
+            `;
+        }
+
+        function deleteRow(btn) {
+            btn.closest('tr').remove();
+            calcTotal();
+        }
+
+        function calcAmount(input) {
+            const row = input.closest("tr");
+            const liters = parseFloat(row.cells[3].children[0].value) || 0;
+            const rate = parseFloat(row.cells[4].children[0].value) || 0;
+            const amount = liters * rate;
+            row.cells[5].children[0].value = amount.toFixed(2);
+            calcTotal();
+        }
+
+        function calcTotal() {
+            let total = 0;
+            document.querySelectorAll("#billBody tr").forEach(row => {
+                total += parseFloat(row.cells[5].children[0].value || 0);
+            });
+            document.getElementById('total').innerText = total.toFixed(2);
+            calcBalance();
+        }
+
+        function calcBalance() {
+            const total = parseFloat(document.getElementById('total').innerText) || 0;
+            const received = parseFloat(document.getElementById('received').value) || 0;
+            const balance = total - received;
+            document.getElementById('balance').innerText = balance.toFixed(2);
+        }
+
+        async function saveBill() {
+            const rows = document.querySelectorAll("#billBody tr");
+
+            if (rows.length === 0) {
+                alert("⚠️ Please add at least one bill row");
+                return;
+            }
+
+            // Validate all rows
+            let isValid = true;
+            const bills = [];
+
+            rows.forEach((row, index) => {
+                const date = row.cells[0].children[0].value;
+                const billNo = row.cells[1].children[0].value.trim();
+                const vehicleNo = row.cells[2].children[0].value.trim();
+                const liters = parseFloat(row.cells[3].children[0].value) || 0;
+                const rate = parseFloat(row.cells[4].children[0].value) || 0;
+                const amount = parseFloat(row.cells[5].children[0].value) || 0;
+
+                if (!date || !billNo || !vehicleNo || liters <= 0 || rate <= 0) {
+                    alert(`⚠️ Row ${index + 1}: Please fill all fields with valid values`);
+                    isValid = false;
+                    return;
+                }
+
+                bills.push({
+                    date,
+                    billNo,
+                    vehicleNo,
+                    liters,
+                    rate,
+                    total: amount,
+                    received: 0,
+                    balance: amount
+                });
+            });
+
+            if (!isValid) return;
+
+            // Apply received amount using waterfall method
+            const totalReceived = parseFloat(document.getElementById('received').value) || 0;
+            let remaining = totalReceived;
+
+            bills.forEach(bill => {
+                if (remaining > 0) {
+                    const payment = Math.min(bill.total, remaining);
+                    bill.received = payment;
+                    bill.balance = bill.total - payment;
+                    remaining -= payment;
+                }
+            });
+
+            try {
+                await api.addBills(currentCompanyId, bills);
+                alert(`✓ Successfully saved ${bills.length} bill(s)!`);
+                backToCompany();
+            } catch (error) {
+                alert('Error saving bills: ' + error.message);
+            }
+        }
+
+        function backToCompany() {
+            document.getElementById('billingPage').classList.add("hidden");
+            document.getElementById('companyPage').classList.remove("hidden");
+            loadCompanies();
+        }
+
+        // ==================== PAYMENT EDITING ====================
+        async function openEditCompany(id, name) {
+            currentCompanyId = id;
+            currentCompanyName = name;
+            document.getElementById('editTitle').innerText = `💰 Record Payment - ${name}`;
+
+            try {
+                const bills = await api.getCompanyBills(id);
+                currentCompanyBills = bills || [];
+
+                const select = document.getElementById('billSelect');
+                select.innerHTML = '<option value="">-- Select Bill --</option>';
+
+                const pendingBills = currentCompanyBills.filter(b => parseFloat(b.balance) > 0.01);
+
+                if (pendingBills.length === 0) {
+                    alert("✓ No pending bills for this company!");
+                    return;
+                }
+
+                pendingBills.forEach(b => {
+                    select.innerHTML += `<option value="${b.id}">${b.bill_no || 'N/A'} - ${b.vehicle_no} | Due: ₹${parseFloat(b.balance).toFixed(2)}</option>`;
+                });
+
+                document.getElementById('companyPage').classList.add("hidden");
+                document.getElementById('editPage').classList.remove("hidden");
+
+                // Reset form
+                resetEditForm();
+                document.getElementById('editDateInput').value = new Date().toISOString().slice(0, 10);
+            } catch (error) {
+                alert('Error loading bills: ' + error.message);
+            }
+        }
+
+        function resetEditForm() {
+            document.getElementById('editVehicle').innerText = "-";
+            document.getElementById('editBillNo').innerText = "-";
+            document.getElementById('editTotal').innerText = "0.00";
+            document.getElementById('editReceived').innerText = "0.00";
+            document.getElementById('editCurrentBalance').innerText = "0.00";
+            document.getElementById('editBalance').innerText = "0.00";
+            document.getElementById('editNewReceived').value = "";
+        }
+
+        function loadBillDetails() {
+            const billId = document.getElementById('billSelect').value;
+            if (!billId) {
+                resetEditForm();
+                return;
+            }
+
+            const bill = currentCompanyBills.find(b => b.id == billId);
+            if (!bill) return;
+
+            editBillId = bill.id;
+            document.getElementById('editVehicle').innerText = bill.vehicle_no || '-';
+            document.getElementById('editBillNo').innerText = bill.bill_no || '-';
+            document.getElementById('editTotal').innerText = parseFloat(bill.total_amount).toFixed(2);
+            document.getElementById('editReceived').innerText = parseFloat(bill.received_amount).toFixed(2);
+            document.getElementById('editCurrentBalance').innerText = parseFloat(bill.balance).toFixed(2);
+            document.getElementById('editBalance').innerText = parseFloat(bill.balance).toFixed(2);
+            document.getElementById('editNewReceived').value = "";
+        }
+
+        function updateEditBalance() {
+            const currentBalance = parseFloat(document.getElementById('editCurrentBalance').innerText) || 0;
+            const newPayment = parseFloat(document.getElementById('editNewReceived').value) || 0;
+            const newBalance = Math.max(0, currentBalance - newPayment);
+            document.getElementById('editBalance').innerText = newBalance.toFixed(2);
+        }
+
+        async function saveEdit() {
+            if (!editBillId) {
+                alert("⚠️ Please select a bill");
+                return;
+            }
+
+            const newPayment = parseFloat(document.getElementById('editNewReceived').value) || 0;
+
+            if (newPayment <= 0) {
+                alert("⚠️ Please enter a valid payment amount");
+                return;
+            }
+
+            const bill = currentCompanyBills.find(b => b.id == editBillId);
+            const currentBalance = parseFloat(bill.balance);
+
+            if (newPayment > currentBalance) {
+                if (!confirm(`Payment (₹${newPayment.toFixed(2)}) exceeds balance (₹${currentBalance.toFixed(2)}). Continue with overpayment?`)) {
+                    return;
+                }
+            }
+
+            const newReceived = parseFloat(bill.received_amount) + newPayment;
+            const newBalance = parseFloat(bill.total_amount) - newReceived;
+
+            try {
+                await api.updateBillPayment(editBillId, newReceived, newBalance);
+                alert(`✓ Payment of ₹${newPayment.toFixed(2)} recorded successfully!`);
+                cancelEdit();
+                await loadCompanies();
+            } catch (error) {
+                alert('Error saving payment: ' + error.message);
+            }
+        }
+
+        function cancelEdit() {
+            document.getElementById('editPage').classList.add("hidden");
+            document.getElementById('companyPage').classList.remove("hidden");
+            editBillId = null;
+        }
+
+        // ==================== TRASH CAN LOGIC ====================
+        function showTrashModal() {
+            const modal = document.getElementById('trashModal');
+            modal.style.display = 'block';
+            loadTrashItemsInModal();
+        }
+
+        function closeTrashModal() {
+            document.getElementById('trashModal').style.display = 'none';
+        }
+
+        async function loadTrashItemsInModal() {
+            const list = document.getElementById('modalTrashList');
+            list.innerHTML = '<div style="text-align: center; padding: 20px;"><div class="spinner"></div></div>';
+
+            try {
+                const trashItems = await api.getTrash();
+                list.innerHTML = '';
+
+                if (!trashItems || trashItems.length === 0) {
+                    list.innerHTML = '<div style="text-align: center; padding: 30px; color: #888;">No deleted data found</div>';
+                    return;
+                }
+
+                trashItems.forEach((item) => {
+                    const data = JSON.parse(item.data);
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.style.padding = '15px';
+                    div.style.marginBottom = '5px';
+                    div.style.background = '#f8f9fa';
+                    div.style.boxShadow = 'none';
+                    div.style.border = '1px solid #eee';
+                    div.style.display = 'flex';
+                    div.style.justifyContent = 'space-between';
+                    div.style.alignItems = 'center';
+
+                    const typeIcon = item.type === 'company' ? '🏢' : '📄';
+                    const typeName = item.type === 'company' ? 'Company' : 'Bill';
+                    const date = new Date(item.deleted_at).toLocaleDateString();
+
+                    let details = '';
+                    if (item.type === 'company') {
+                        details = `<strong style="color:#333">${escapeHtml(data.company.name)}</strong>`;
+                    } else {
+                        details = `<span style="color:#333">Bill #${escapeHtml(data.bill.bill_no)}</span> <span style="color:#666">(${escapeHtml(data.company_name)})</span>`;
+                    }
+
+                    div.innerHTML = `
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <span style="font-size: 20px;">${typeIcon}</span>
+                            <div>
+                                <div style="font-size: 15px;">${details}</div>
+                                <div style="font-size: 11px; color: #999;">${date}</div>
+                            </div>
+                        </div>
+                        <button onclick="restoreDeletedItem(event, ${item.id})" style="background: #4CAF50; color: white; border: none; padding: 6px 16px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px;">
+                            RESTORE
+                        </button>
+                    `;
+                    list.appendChild(div);
+                });
+            } catch (error) {
+                list.innerHTML = `<div style="text-align: center; padding: 30px; color: #dc3545;">Error: ${error.message}</div>`;
+            }
+        }
+
+        async function restoreDeletedItem(event, trashId) {
+            const btn = event.target;
+            const originalText = btn.innerText;
+            btn.innerText = 'Restoring...';
+            btn.disabled = true;
+
+            try {
+                await api.restoreItem(trashId);
+                alert("✓ Item restored successfully!");
+                await loadTrashItemsInModal();
+                await loadCompanies(); // Refresh dashboard
+            } catch (error) {
+                alert('Error restoring item: ' + error.message);
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        }
+
+
+
+
+        // ==================== PDF GENERATION ====================
+        // ==================== PDF GENERATION & SHARING ====================
+
+        // Generate PDF Document (Shared function)
+        async function generatePDFDoc() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF("l"); // Landscape
+
+            doc.setFontSize(20);
+            doc.text("Payment Report", 14, 15);
+            doc.setFontSize(10);
+            doc.text("Generated: " + new Date().toLocaleString(), 240, 15);
+
+            let y = 30;
+            const companies = await api.getCompanies();
+
+            for (const company of companies) {
+                const bills = await api.getCompanyBills(company.id);
+
+                // Company header
+                doc.setFontSize(14);
+                doc.setFont("helvetica", "bold");
+                doc.setFillColor(102, 126, 234);
+                doc.rect(14, y - 5, 270, 8, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.text(`${company.name} - Balance: ₹${company.balance.toFixed(2)}`, 16, y);
+                doc.setTextColor(0, 0, 0);
+                y += 12;
+
+                // Table headers
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "bold");
+                doc.text("Date", 14, y);
+                doc.text("Bill No", 40, y);
+                doc.text("Vehicle", 70, y);
+                doc.text("Liters", 100, y);
+                doc.text("Rate", 130, y);
+                doc.text("Total", 155, y);
+                doc.text("Received", 185, y);
+                doc.text("Balance", 220, y);
+                y += 6;
+
+                doc.setFont("helvetica", "normal");
+                bills.forEach(bill => {
+                    if (y > 180) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    doc.text(String(bill.date || '-'), 14, y);
+                    doc.text(String(bill.bill_no || '-'), 40, y);
+                    doc.text(String(bill.vehicle_no || '-'), 70, y);
+                    doc.text(String(bill.liters || '0'), 100, y);
+                    doc.text(String(bill.rate || '0'), 130, y);
+                    doc.text(parseFloat(bill.total_amount).toFixed(2), 155, y);
+                    doc.text(parseFloat(bill.received_amount).toFixed(2), 185, y);
+                    doc.text(parseFloat(bill.balance).toFixed(2), 220, y);
+                    y += 6;
+                });
+
+                y += 8;
+                if (y > 180) {
+                    doc.addPage();
+                    y = 20;
+                }
+            }
+            return doc;
+        }
+
+        // Download PDF
+        async function downloadPDF() {
+            try {
+                const doc = await generatePDFDoc();
+                doc.save(`Billing_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
+                return true;
+            } catch (error) {
+                alert('Error generating PDF: ' + error.message);
+                return false;
+            }
+        }
+
+        // Share PDF via Native Share (Mobile)
+        async function sharePDF() {
+            try {
+                const doc = await generatePDFDoc();
+                const pdfBlob = doc.output('blob');
+                const fileName = `Billing_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+                const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+                // Check if sharing is supported
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: 'Billing Report',
+                        text: 'Here is the latest billing report.',
+                        files: [file]
+                    });
+                    console.log('Shared successfully');
+                } else {
+                    // Fallback to email configuration
+                    const email = localStorage.getItem('autoEmailAddress');
+                    if (email) {
+                        await sendPDFEmail(email);
+                    } else {
+                        alert("Sharing not supported on this device. Downloading file instead.");
+                        doc.save(fileName);
+                    }
+                }
+            } catch (error) {
+                console.error('Error sharing PDF:', error);
+                alert('Error sharing PDF: ' + error.message);
+            }
+        }
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ==================== INITIALIZATION ====================
+        window.addEventListener('DOMContentLoaded', async () => {
+            initializeDatabase();
+            await loadCompanies();
+            loadEmailConfig(); // Load saved email
+
+            // Register Service Worker for PWA with Auto-Update
+            if ('serviceWorker' in navigator) {
+                try {
+                    const registration = await navigator.serviceWorker.register('./service-worker.js');
+                    console.log('✓ Service Worker registered successfully:', registration.scope);
+
+                    // Check for updates
+                    registration.onupdatefound = () => {
+                        const installingWorker = registration.installing;
+                        installingWorker.onstatechange = () => {
+                            if (installingWorker.state === 'installed') {
+                                if (navigator.serviceWorker.controller) {
+                                    // New update available
+                                    console.log('New content is available; please refresh.');
+                                    if (confirm('New update available! Refresh now?')) {
+                                        window.location.reload();
+                                    }
+                                } else {
+                                    // Content is cached for the first time
+                                    console.log('Content is cached for offline use.');
+                                }
+                            }
+                        };
+                    };
+                } catch (error) {
+                    console.log('Service Worker registration failed:', error);
+                }
+
+                // Reload when controller changes
+                let refreshing;
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (refreshing) return;
+                    window.location.reload();
+                    refreshing = true;
+                });
+            }
+
+            // ==================== AUTO PDF DOWNLOAD (EVERY SUNDAY) ====================
+            checkAndDownloadWeeklyPDF();
+            // Check every hour for Sunday
+            setInterval(checkAndDownloadWeeklyPDF, 60 * 60 * 1000);
+        });
+
+
+        // Auto-download PDF every Sunday
+        async function checkAndDownloadWeeklyPDF() {
+            const now = new Date();
+            const day = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
+            const hour = now.getHours();
+
+            // Check if it's Sunday (day 0) and between 9 AM - 10 AM
+            if (day === 0 && hour === 9) {
+                const lastDownload = localStorage.getItem('lastWeeklyPDFDownload');
+                const today = now.toISOString().slice(0, 10);
+
+                // Only download once per week (check if already downloaded today)
+                if (lastDownload !== today) {
+                    console.log('📅 Sunday - Auto-downloading weekly PDF report...');
+                    await downloadPDF();
+                    localStorage.setItem('lastWeeklyPDFDownload', today);
+
+                    // Send email if configured
+                    const email = localStorage.getItem('autoEmailAddress');
+                    if (email) {
+                        await sendPDFEmail(email);
+                    }
+
+                    // Show notification
+                    if ('Notification' in window && Notification.permission === 'granted') {
+                        const notif = new Notification('Billing App', {
+                            body: 'Weekly PDF ready! Click here to share/email it.',
+                            icon: './icon-192.svg',
+                            tag: 'weekly-report'
+                        });
+
+                        notif.onclick = function () {
+                            window.focus();
+                            sharePDF();
+                            notif.close();
+                        };
+                    }
+                }
+            }
+        }
+
+        // ==================== EMAIL FUNCTIONS ====================
+
+        // Save email configuration
+        function saveEmailConfig() {
+            const email = document.getElementById('autoEmailInput').value.trim();
+            if (email) {
+                localStorage.setItem('autoEmailAddress', email);
+                updateEmailStatus('✓ Email saved! Reports will be sent to: ' + email, 'success');
+            } else {
+                localStorage.removeItem('autoEmailAddress');
+                updateEmailStatus('Email removed', 'info');
+            }
+        }
+
+        // Load saved email on page load
+        function loadEmailConfig() {
+            const savedEmail = localStorage.getItem('autoEmailAddress');
+            if (savedEmail) {
+                document.getElementById('autoEmailInput').value = savedEmail;
+                updateEmailStatus('Auto-send enabled for: ' + savedEmail, 'success');
+            }
+        }
+
+        // Update email status message
+        function updateEmailStatus(message, type) {
+            const statusEl = document.getElementById('emailStatus');
+            const colors = {
+                success: 'rgba(76, 175, 80, 0.9)',
+                error: 'rgba(244, 67, 54, 0.9)',
+                info: 'rgba(255, 255, 255, 0.7)'
+            };
+            statusEl.textContent = message;
+            statusEl.style.color = colors[type] || colors.info;
+        }
+
+        // Send PDF via email
+        async function sendPDFEmail(emailAddress) {
+            try {
+                // Generate PDF data
+                const companies = await api.getCompanies();
+                const reportData = await generateReportData(companies);
+
+                // Create mailto link with report summary
+                const subject = `Billing Report - ${new Date().toISOString().slice(0, 10)}`;
+                const body = `Weekly Billing Report Summary:\n\n${reportData}\n\nNote: PDF has been downloaded to your device. Please attach it to send via email.`;
+
+                const mailtoLink = `mailto:${emailAddress}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+                window.open(mailtoLink, '_blank');
+
+                updateEmailStatus('✓ Email client opened! Attach the downloaded PDF and send.', 'success');
+                return true;
+            } catch (error) {
+                console.error('Email error:', error);
+                updateEmailStatus('⚠️ Could not open email client', 'error');
+                return false;
+            }
+        }
+
+        // Generate report summary for email
+        async function generateReportData(companies) {
+            let summary = '';
+            let grandTotal = 0, grandReceived = 0, grandBalance = 0;
+
+            for (const company of companies) {
+                const bills = await api.getCompanyBills(company.id);
+                summary += `\n${company.name}:\n`;
+                summary += `  Total: ₹${company.total.toFixed(2)}\n`;
+                summary += `  Received: ₹${company.received.toFixed(2)}\n`;
+                summary += `  Balance: ₹${company.balance.toFixed(2)}\n`;
+                summary += `  Bills: ${bills.length}\n`;
+
+                grandTotal += company.total;
+                grandReceived += company.received;
+                grandBalance += company.balance;
+            }
+
+            summary += `\n--- TOTALS ---\n`;
+            summary += `Grand Total: ₹${grandTotal.toFixed(2)}\n`;
+            summary += `Total Received: ₹${grandReceived.toFixed(2)}\n`;
+            summary += `Total Balance: ₹${grandBalance.toFixed(2)}\n`;
+
+            return summary;
+        }
+
+        // Test email function
+        async function testEmail() {
+            const email = document.getElementById('autoEmailInput').value.trim();
+            if (!email) {
+                updateEmailStatus('⚠️ Please enter an email address first', 'error');
+                return;
+            }
+
+            if (!email.includes('@')) {
+                updateEmailStatus('⚠️ Please enter a valid email address', 'error');
+                return;
+            }
+
+            updateEmailStatus('📧 Opening email client...', 'info');
+            saveEmailConfig();
+            await sendPDFEmail(email);
+        }
+
+        // Request notification permission on first load
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // Handle Enter key on company input
+        document.getElementById('newCompany').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addCompany();
+        });
+    </script>
+</body>
+
+</html>
